@@ -1,0 +1,14 @@
+variable "ddos_waf_domain" {
+  type        = string
+  description = "Existing website domain configured in Anti-DDoS Proxy."
+}
+
+variable "ddos_waf_instance_id" {
+  type        = string
+  description = "Existing mainland China WAF 3.0 instance ID."
+}
+
+resource "alicloud-ddos-waf_waf_ddos_attachment" "migration" {
+  domain          = var.ddos_waf_domain
+  waf_instance_id = var.ddos_waf_instance_id
+}

@@ -1,0 +1,34 @@
+variable "ddos_waf_use_direct_origin" {
+  type        = bool
+  description = "Route to the real origin when true, or to the legacy WAF CNAME when false."
+}
+
+variable "ddos_waf_legacy_cname" {
+  type        = string
+  description = "The existing WAF CNAME used as the Anti-DDoS Proxy origin before migration."
+}
+
+variable "ddos_waf_direct_origin_rs_type" {
+  type        = number
+  description = "Origin address type: 0 for IP addresses and 1 for domain names."
+
+  validation {
+    condition     = contains([0, 1], tonumber(var.ddos_waf_direct_origin_rs_type))
+    error_message = "The origin address type must be 0 (IP) or 1 (domain)."
+  }
+}
+
+variable "ddos_waf_direct_origin_servers" {
+  type        = set(string)
+  description = "The real origin addresses for the existing Anti-DDoS Proxy forwarding rule."
+
+  validation {
+    condition     = length(var.ddos_waf_direct_origin_servers) > 0
+    error_message = "Provide at least one real origin address."
+  }
+}
+
+locals {
+  ddos_waf_rs_type      = var.ddos_waf_use_direct_origin ? var.ddos_waf_direct_origin_rs_type : 1
+  ddos_waf_real_servers = var.ddos_waf_use_direct_origin ? var.ddos_waf_direct_origin_servers : toset([var.ddos_waf_legacy_cname])
+}

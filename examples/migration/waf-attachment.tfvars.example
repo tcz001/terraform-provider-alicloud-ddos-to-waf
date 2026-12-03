@@ -1,0 +1,2 @@
+ddos_waf_domain      = "www.example.com"
+ddos_waf_instance_id = "waf_v3prepaid_public_cn-EXAMPLE"

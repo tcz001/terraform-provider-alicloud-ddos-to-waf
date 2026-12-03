@@ -1,0 +1,10 @@
+# Start with the existing WAF CNAME. Set this to true for the cutover.
+ddos_waf_use_direct_origin = false
+ddos_waf_legacy_cname      = "legacy-waf.example.net"
+
+# Use 0 for IP addresses. Use 1 if these are origin domain names.
+ddos_waf_direct_origin_rs_type = 0
+ddos_waf_direct_origin_servers = [
+  "192.0.2.10",
+  "192.0.2.11",
+]

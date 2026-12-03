@@ -1,0 +1,10 @@
+/dist/
+/terraform-provider-alicloud-ddos-waf
+.terraform/
+terraform.d/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log

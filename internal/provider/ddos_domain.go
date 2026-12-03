@@ -136,10 +136,13 @@ func writeDomain(ctx context.Context, d *schema.ResourceData, call rpc, action, 
 		if err != nil || rule == nil {
 			return false, err
 		}
-		actual := ddosFields(rule)
+		actual, err := ddosFields(rule)
+		if err != nil {
+			return false, err
+		}
 		for _, key := range []string{"instance_ids", "origin_servers", "forwarding"} {
 			configured := d.Get(key).(*schema.Set)
-			if !configured.Equal(schema.NewSet(configured.F, actual[key].([]interface{}))) {
+			if !configured.HashEqual(schema.NewSet(configured.F, actual[key].([]interface{}))) {
 				return false, nil
 			}
 		}
@@ -163,10 +166,14 @@ func readDomain(ctx context.Context, d *schema.ResourceData, meta interface{}) d
 		d.SetId("")
 		return nil
 	}
-	return setFields(d, ddosFields(rule))
+	fields, err := ddosFields(rule)
+	if err != nil {
+		return diag.FromErr(err)
+	}
+	return setFields(d, fields)
 }
 
-func ddosFields(rule *domainDetails) map[string]interface{} {
+func ddosFields(rule *domainDetails) (map[string]interface{}, error) {
 	originType := "ip"
 	if rule.RsType == 1 {
 		originType = "domain"
@@ -176,16 +183,21 @@ func ddosFields(rule *domainDetails) map[string]interface{} {
 		ports := make([]interface{}, 0, len(protocol.ProxyPorts))
 		for _, port := range protocol.ProxyPorts {
 			// json.Number accepts both JSON numbers and numeric strings.
-			number, _ := strconv.Atoi(port.String())
+			number, err := strconv.Atoi(port.String())
+			if err != nil || number < 1 || number > 65535 {
+				return nil, fmt.Errorf("invalid %s port %q returned for DDoS domain %q", protocol.ProxyType, port, rule.Domain)
+			}
 			ports = append(ports, number)
 		}
-		forwarding = append(forwarding, map[string]interface{}{"protocol": protocol.ProxyType, "ports": ports})
+		forwarding = append(forwarding, map[string]interface{}{
+			"protocol": protocol.ProxyType, "ports": schema.NewSet(schema.HashInt, ports),
+		})
 	}
 	return map[string]interface{}{
 		"domain": rule.Domain, "cname": rule.Cname, "origin_type": originType,
 		"instance_ids": stringsToList(rule.InstanceIds), "origin_servers": stringsToList(rule.RealServers),
 		"forwarding": forwarding,
-	}
+	}, nil
 }
 
 func stringsToList(values []string) []interface{} {

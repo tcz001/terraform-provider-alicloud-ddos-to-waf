@@ -4,7 +4,7 @@ terraform {
   required_providers {
     alicloud-ddos-waf = {
       source  = "github.com/tcz001/alicloud-ddos-waf"
-      version = "0.1.0"
+      version = "0.1.1"
     }
   }
 }

@@ -16,10 +16,10 @@
 
 ## 下载和安装
 
-从 [GitHub Releases](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/releases) 下载与 **Terraform CLI** 所用平台匹配的 ZIP 和 SHA256SUMS。Release 提供 Linux 与 macOS 的 amd64/arm64，以及 Windows amd64。下面以 macOS arm64 和 `0.1.0` 为例，在存放 Terraform 配置的目录执行。
+从 [GitHub Releases](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/releases) 下载与 **Terraform CLI** 所用平台匹配的 ZIP 和 SHA256SUMS。Release 提供 Linux 与 macOS 的 amd64/arm64，以及 Windows amd64。下面以 macOS arm64 和 `0.1.1` 为例，在存放 Terraform 配置的目录执行。
 
 ```bash
-version=0.1.0
+version=0.1.1
 platform=darwin_arm64
 provider=terraform-provider-alicloud-ddos-waf
 archive="${provider}_${version}_${platform}.zip"
@@ -47,7 +47,7 @@ terraform {
   required_providers {
     alicloud-ddos-waf = {
       source  = "github.com/tcz001/alicloud-ddos-waf"
-      version = "0.1.0"
+      version = "0.1.1"
     }
   }
 }
@@ -71,7 +71,7 @@ terraform import alicloud-ddos-waf_waf_ddos_attachment.site waf_v3prepaid_public
 
 ```bash
 go test ./...
-./scripts/build-release.sh 0.1.0
+./scripts/build-release.sh 0.1.1
 ```
 
-[GitHub Actions](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/actions) 运行测试、检查代码并提供可下载的构建产物。推送版本标签（例如 `v0.1.0`）会把各平台 ZIP 和校验清单发布到 GitHub Releases。
+[GitHub Actions](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/actions) 运行测试、检查代码并提供可下载的构建产物。推送版本标签（例如 `v0.1.1`）会把各平台 ZIP 和校验清单发布到 GitHub Releases。

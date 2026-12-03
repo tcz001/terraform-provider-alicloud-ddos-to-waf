@@ -7,7 +7,7 @@ if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 
-provider=terraform-provider-alicloud-ddos-waf
+provider=terraform-provider-alicloud-ddos-to-waf
 output=${2:-dist}
 shift "$(( $# >= 2 ? 2 : 1 ))"
 platforms=("$@")

@@ -8,7 +8,7 @@ variable "ddos_waf_instance_id" {
   description = "Existing mainland China WAF 3.0 instance ID."
 }
 
-resource "alicloud-ddos-waf_waf_ddos_attachment" "migration" {
+resource "alicloud-ddos-to-waf_ddos_domain_waf_attachment" "migration" {
   domain          = var.ddos_waf_domain
   waf_instance_id = var.ddos_waf_instance_id
 }

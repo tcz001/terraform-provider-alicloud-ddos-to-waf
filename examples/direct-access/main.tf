@@ -2,9 +2,9 @@ terraform {
   required_version = ">= 1.0"
 
   required_providers {
-    alicloud-ddos-waf = {
-      source  = "github.com/tcz001/alicloud-ddos-waf"
-      version = "0.1.2"
+    alicloud-ddos-to-waf = {
+      source  = "github.com/tcz001/alicloud-ddos-to-waf"
+      version = "0.2.0"
     }
   }
 }
@@ -21,7 +21,7 @@ variable "origin_ips" {
   type = set(string)
 }
 
-resource "alicloud-ddos-waf_ddos_domain" "site" {
+resource "alicloud-ddos-to-waf_ddos_domain" "site" {
   domain         = var.domain
   instance_ids   = var.ddos_instance_ids
   origin_type    = "ip"
@@ -33,17 +33,17 @@ resource "alicloud-ddos-waf_ddos_domain" "site" {
   }
 }
 
-data "alicloud-ddos-waf_waf_instance" "existing" {}
+data "alicloud-ddos-to-waf_waf_instance" "existing" {}
 
-resource "alicloud-ddos-waf_waf_ddos_attachment" "site" {
-  domain          = alicloud-ddos-waf_ddos_domain.site.domain
-  waf_instance_id = data.alicloud-ddos-waf_waf_instance.existing.id
+resource "alicloud-ddos-to-waf_ddos_domain_waf_attachment" "site" {
+  domain          = alicloud-ddos-to-waf_ddos_domain.site.domain
+  waf_instance_id = data.alicloud-ddos-to-waf_waf_instance.existing.id
 }
 
 output "ddos_cname" {
-  value = alicloud-ddos-waf_ddos_domain.site.cname
+  value = alicloud-ddos-to-waf_ddos_domain.site.cname
 }
 
 output "waf_cloud_resource_id" {
-  value = alicloud-ddos-waf_waf_ddos_attachment.site.cloud_resource_id
+  value = alicloud-ddos-to-waf_ddos_domain_waf_attachment.site.cloud_resource_id
 }

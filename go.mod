@@ -1,4 +1,4 @@
-module github.com/tcz001/terraform-provider-alicloud-ddos-waf
+module github.com/tcz001/terraform-provider-alicloud-ddos-to-waf
 
 go 1.26.0
 

@@ -1,4 +1,4 @@
-# Terraform Provider for Alibaba Cloud DDoS Proxy and WAF 3.0
+# Terraform Provider for Alibaba Cloud DDoS Proxy to WAF 3.0
 
 使用 Terraform 配置阿里云中国内地 DDoS 高防网站转发规则，并通过 WAF 3.0 的云产品接入为域名启用 WAF 防护。这个独立 Provider 可以与官方 `aliyun/alicloud` Provider 在同一配置中使用。许可证为 MPL-2.0。
 
@@ -6,9 +6,9 @@
 
 | Terraform 类型 | 功能 |
 | --- | --- |
-| `alicloud-ddos-waf_ddos_domain` | 创建、更新、导入和删除 DDoS 高防网站转发规则，管理高防实例绑定、源站地址及协议端口，并读取高防 CNAME |
-| `alicloud-ddos-waf_waf_ddos_attachment` | 为高防域名接入 WAF，支持读取、导入及请求解除接入 |
-| `alicloud-ddos-waf_waf_instance`（数据源） | 查找已有的中国内地 WAF 3.0 实例 |
+| `alicloud-ddos-to-waf_ddos_domain` | 创建、更新、导入和删除 DDoS 高防网站转发规则，管理高防实例绑定、源站地址及协议端口，并读取高防 CNAME |
+| `alicloud-ddos-to-waf_ddos_domain_waf_attachment` | 为高防域名接入 WAF，支持读取、导入及请求解除接入 |
+| `alicloud-ddos-to-waf_waf_instance`（数据源） | 查找已有的中国内地 WAF 3.0 实例 |
 
 需要已有的 DDoS 高防和 WAF 3.0 实例。请按阿里云的要求完成 WAF 云产品授权（`AliyunServiceRoleForWAF`），并在需要时同步高防域名资产。HTTPS 站点的证书在高防侧配置。WAF 接入采用账号现有的引流策略。需要调整引流策略或防护规则时，请使用相应的控制台功能或官方 Alicloud Provider 已支持的 WAF 资源。[阿里云接入指南](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/add-a-ddos-domain-to-waf)
 
@@ -16,25 +16,25 @@
 
 ## 下载和安装
 
-从 [GitHub Releases](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/releases) 下载与 **Terraform CLI** 所用平台匹配的 ZIP 和 SHA256SUMS。Release 提供 Linux 与 macOS 的 amd64/arm64，以及 Windows amd64。下面以 macOS arm64 和 `0.1.2` 为例，在存放 Terraform 配置的目录执行。
+从 [GitHub Releases](https://github.com/tcz001/terraform-provider-alicloud-ddos-to-waf/releases) 下载与 **Terraform CLI** 所用平台匹配的 ZIP 和 SHA256SUMS。Release 提供 Linux 与 macOS 的 amd64/arm64，以及 Windows amd64。下面以 macOS arm64 和 `0.2.0` 为例，在存放 Terraform 配置的目录执行。
 
 ```bash
-version=0.1.2
+version=0.2.0
 platform=darwin_arm64
-provider=terraform-provider-alicloud-ddos-waf
+provider=terraform-provider-alicloud-ddos-to-waf
 archive="${provider}_${version}_${platform}.zip"
 checksums="${provider}_${version}_SHA256SUMS"
-gh release download "v${version}" -R tcz001/terraform-provider-alicloud-ddos-waf \
+gh release download "v${version}" -R tcz001/terraform-provider-alicloud-ddos-to-waf \
   -p "$archive" -p "$checksums"
 awk -v file="$archive" '$2 == file { print; found=1 } END { if (!found) exit 1 }' "$checksums" > "$archive.sha256"
 shasum -a 256 -c "$archive.sha256"
-mirror=terraform.d/plugins/github.com/tcz001/alicloud-ddos-waf
+mirror=terraform.d/plugins/github.com/tcz001/alicloud-ddos-to-waf
 mkdir -p "$mirror"
 mv "$archive" "$mirror/"
 terraform init
 ```
 
-配置使用 `source = "github.com/tcz001/alicloud-ddos-waf"`。示例依赖 Terraform 的[本地文件系统镜像](https://developer.hashicorp.com/terraform/cli/config/config-file)。已配置自定义 `provider_installation` 的环境需为这个地址添加相应的 `filesystem_mirror`。
+配置使用 `source = "github.com/tcz001/alicloud-ddos-to-waf"`。示例依赖 Terraform 的[本地文件系统镜像](https://developer.hashicorp.com/terraform/cli/config/config-file)。已配置自定义 `provider_installation` 的环境需为这个地址添加相应的 `filesystem_mirror`。
 
 ## 配置
 
@@ -45,14 +45,14 @@ terraform init
 ```hcl
 terraform {
   required_providers {
-    alicloud-ddos-waf = {
-      source  = "github.com/tcz001/alicloud-ddos-waf"
-      version = "0.1.2"
+    alicloud-ddos-to-waf = {
+      source  = "github.com/tcz001/alicloud-ddos-to-waf"
+      version = "0.2.0"
     }
   }
 }
 
-resource "alicloud-ddos-waf_waf_ddos_attachment" "site" {
+resource "alicloud-ddos-to-waf_ddos_domain_waf_attachment" "site" {
   domain          = "www.example.com"
   waf_instance_id = "waf_v3prepaid_public_cn-EXAMPLE"
 }
@@ -61,9 +61,65 @@ resource "alicloud-ddos-waf_waf_ddos_attachment" "site" {
 导入前，请在同一 Terraform 配置中定义对应的资源块。
 
 ```bash
-terraform import alicloud-ddos-waf_ddos_domain.site www.example.com
-terraform import alicloud-ddos-waf_waf_ddos_attachment.site waf_v3prepaid_public_cn-EXAMPLE/www.example.com
+terraform import alicloud-ddos-to-waf_ddos_domain.site www.example.com
+terraform import alicloud-ddos-to-waf_ddos_domain_waf_attachment.site waf_v3prepaid_public_cn-EXAMPLE/www.example.com
 ```
+
+## 从旧 Provider 名称升级到 0.2.0
+
+`v0.2.0` 使用新的 Provider 源地址和资源类型。已有云资源可以通过 Terraform 重新绑定到新地址，继续使用原来的 backend 和 workspace。[旧版 v0.1.2 下载](https://github.com/tcz001/terraform-provider-alicloud-ddos-to-waf/releases/tag/v0.1.2)
+
+| 项目 | 旧名称 | 新名称 |
+| --- | --- | --- |
+| Provider 源地址 | `github.com/tcz001/alicloud-ddos-waf` | `github.com/tcz001/alicloud-ddos-to-waf` |
+| 高防域名接入 WAF | `alicloud-ddos-waf_waf_ddos_attachment` | `alicloud-ddos-to-waf_ddos_domain_waf_attachment` |
+| 高防域名转发规则 | `alicloud-ddos-waf_ddos_domain` | `alicloud-ddos-to-waf_ddos_domain` |
+| WAF 实例数据源 | `alicloud-ddos-waf_waf_instance` | `alicloud-ddos-to-waf_waf_instance` |
+
+1. 暂停该 workspace 的自动应用，在原配置目录查看已有资源和导入 ID，再备份 state。以下示例中的 `.site` 请替换为实际实例地址，使用子模块或 `for_each` 时使用完整地址。
+
+   ```bash
+   terraform workspace show
+   terraform state list
+   terraform state show 'alicloud-ddos-waf_waf_ddos_attachment.site'
+   upgrade_backup_dir="$(mktemp -d)"
+   terraform state pull > "$upgrade_backup_dir/before-provider-rename.tfstate"
+   ```
+
+2. 在 `required_providers` 中改用本 README 的新 Provider 名称和源地址。按表修改资源块、数据源和引用，保留原来的域名、实例 ID 及源站参数。将新 ZIP 放到新镜像路径，迁移期间保留旧 ZIP。
+
+   ```bash
+   terraform init
+   terraform validate
+   ```
+
+3. 对已有 WAF 接入，确认下面的旧地址只匹配目标实例，再移除旧 state 绑定并导入原来的接入。导入 ID 为 `WAF实例ID/域名`。这两个命令之间暂停 `terraform apply`。[Terraform state rm 文档](https://developer.hashicorp.com/terraform/cli/commands/state/rm)
+
+   ```bash
+   old='alicloud-ddos-waf_waf_ddos_attachment.site'
+   new='alicloud-ddos-to-waf_ddos_domain_waf_attachment.site'
+   terraform state rm -dry-run "$old"
+   ```
+
+   ```bash
+   terraform state rm "$old" &&
+     terraform import "$new" 'waf_v3prepaid_public_cn-EXAMPLE/www.example.com'
+   ```
+
+4. 如果高防域名转发规则也由旧版独立 Provider 管理，按同样方式迁移该资源。它的导入 ID 为域名。若原本使用官方 `alicloud_ddoscoo_domain_resource`，继续沿用现有地址。
+
+   ```bash
+   old='alicloud-ddos-waf_ddos_domain.site'
+   new='alicloud-ddos-to-waf_ddos_domain.site'
+   terraform state rm -dry-run "$old"
+   ```
+
+   ```bash
+   terraform state rm "$old" &&
+     terraform import "$new" 'www.example.com'
+   ```
+
+5. 对照 `terraform state list` 检查新地址，再运行 `terraform plan`。数据源在新地址重新读取即可。若 plan 要新建或删除已有高防域名或 WAF 接入，或导入失败，先修正配置或导入 ID。确认计划符合预期后再恢复自动应用。
 
 ## 迁移现有 DDoS 高防和 WAF 配置
 
@@ -93,16 +149,16 @@ terraform plan
 在根模块**已有的** `required_providers` 中追加以下条目，保留其中的 `alicloud` 及其版本约束。
 
 ```hcl
-alicloud-ddos-waf = {
-  source  = "github.com/tcz001/alicloud-ddos-waf"
-  version = "0.1.2"
+alicloud-ddos-to-waf = {
+  source  = "github.com/tcz001/alicloud-ddos-to-waf"
+  version = "0.2.0"
 }
 ```
 
 将 `migration_templates` 改为本仓库 [examples/migration](examples/migration) 的本地绝对路径。先把接入模板放在第 1 步的临时目录，等到导入或创建接入时再复制到 Terraform 根模块。
 
 ```bash
-migration_templates=/path/to/terraform-provider-alicloud-ddos-waf/examples/migration
+migration_templates=/path/to/terraform-provider-alicloud-ddos-to-waf/examples/migration
 cp "$migration_templates/waf-attachment.tf.example" "$migration_workdir/ddos-waf-attachment.tf"
 cp "$migration_templates/waf-attachment.tfvars.example" "$migration_workdir/ddos-waf-attachment.auto.tfvars"
 ```
@@ -119,7 +175,7 @@ ddos_waf_instance_id = "waf_v3prepaid_public_cn-EXAMPLE"
 ```bash
 terraform init
 terraform validate
-attachment_resource='alicloud-ddos-waf_waf_ddos_attachment.migration'
+attachment_resource='alicloud-ddos-to-waf_ddos_domain_waf_attachment.migration'
 ```
 
 ### 3A. 已有云产品接入时，导入到同一份 state
@@ -276,7 +332,7 @@ terraform state show "$ddos_resource"
 
 ```bash
 go test ./...
-./scripts/build-release.sh 0.1.2
+./scripts/build-release.sh 0.2.0
 ```
 
-[GitHub Actions](https://github.com/tcz001/terraform-provider-alicloud-ddos-waf/actions) 运行测试、检查代码并提供可下载的构建产物。推送版本标签（例如 `v0.1.2`）会把各平台 ZIP 和校验清单发布到 GitHub Releases。
+[GitHub Actions](https://github.com/tcz001/terraform-provider-alicloud-ddos-to-waf/actions) 运行测试、检查代码并提供可下载的构建产物。推送版本标签（例如 `v0.2.0`）会把各平台 ZIP 和校验清单发布到 GitHub Releases。

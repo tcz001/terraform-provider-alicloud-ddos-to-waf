@@ -1,5 +1,5 @@
 /dist/
-/terraform-provider-alicloud-ddos-waf
+/terraform-provider-alicloud-ddos-to-waf
 .terraform/
 terraform.d/
 *.tfstate

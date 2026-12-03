@@ -3,7 +3,7 @@ package main
 import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/plugin"
 
-	"github.com/tcz001/terraform-provider-alicloud-ddos-waf/internal/provider"
+	"github.com/tcz001/terraform-provider-alicloud-ddos-to-waf/internal/provider"
 )
 
 func main() {

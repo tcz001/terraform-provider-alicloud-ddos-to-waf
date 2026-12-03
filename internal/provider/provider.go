@@ -29,11 +29,11 @@ type rpc func(ctx context.Context, action string, params map[string]interface{},
 func New() *schema.Provider {
 	return &schema.Provider{
 		ResourcesMap: map[string]*schema.Resource{
-			"alicloud-ddos-waf_ddos_domain":         ddosDomain(),
-			"alicloud-ddos-waf_waf_ddos_attachment": wafAttachment(),
+			"alicloud-ddos-to-waf_ddos_domain":                ddosDomain(),
+			"alicloud-ddos-to-waf_ddos_domain_waf_attachment": wafAttachment(),
 		},
 		DataSourcesMap: map[string]*schema.Resource{
-			"alicloud-ddos-waf_waf_instance": wafInstance(),
+			"alicloud-ddos-to-waf_waf_instance": wafInstance(),
 		},
 		ConfigureContextFunc: configure,
 	}

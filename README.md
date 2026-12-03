@@ -99,15 +99,15 @@ alicloud-ddos-waf = {
 }
 ```
 
-将 `migration_templates` 改为本仓库 [examples/migration](examples/migration) 的本地绝对路径，复制接入模板。
+将 `migration_templates` 改为本仓库 [examples/migration](examples/migration) 的本地绝对路径。先把接入模板放在第 1 步的临时目录，等到导入或创建接入时再复制到 Terraform 根模块。
 
 ```bash
 migration_templates=/path/to/terraform-provider-alicloud-ddos-waf/examples/migration
-cp "$migration_templates/waf-attachment.tf.example" ./ddos-waf-attachment.tf
-cp "$migration_templates/waf-attachment.tfvars.example" ./ddos-waf-attachment.auto.tfvars
+cp "$migration_templates/waf-attachment.tf.example" "$migration_workdir/ddos-waf-attachment.tf"
+cp "$migration_templates/waf-attachment.tfvars.example" "$migration_workdir/ddos-waf-attachment.auto.tfvars"
 ```
 
-在 `ddos-waf-attachment.auto.tfvars` 填入实际域名和已有的 WAF 3.0 实例 ID。
+在临时目录的 `ddos-waf-attachment.auto.tfvars` 填入实际域名和已有的 WAF 3.0 实例 ID。
 
 ```hcl
 ddos_waf_domain      = "www.example.com"
@@ -127,6 +127,8 @@ attachment_resource='alicloud-ddos-waf_waf_ddos_attachment.migration'
 如果 WAF 控制台显示该域名已通过 **DDoS 高防** 接入，使用 `WAF实例ID/域名` 导入实际接入记录。这里的实例 ID 和域名须与变量文件一致。
 
 ```bash
+cp "$migration_workdir/ddos-waf-attachment.tf" .
+cp "$migration_workdir/ddos-waf-attachment.auto.tfvars" .
 terraform import "$attachment_resource" 'waf_v3prepaid_public_cn-EXAMPLE/www.example.com'
 terraform state show "$attachment_resource"
 terraform plan
@@ -134,23 +136,13 @@ terraform plan
 
 确认 state 里有 `cloud_resource_id`，且 plan 不会重新创建接入或改动现有高防回源。已有直连的迁移到此完成。[Terraform 导入文档](https://developer.hashicorp.com/terraform/cli/import/usage)
 
-### 3B. 现有链路经过 WAF CNAME 时，先创建云产品接入
+### 3B. 现有链路经过 WAF CNAME 时，安排切换窗口
 
-本路径的业务 DNS 已指向高防入口。旧链路为 `客户端 → 高防 → WAF CNAME → 源站`。切换后高防直接回源，由高防侧的 WAF SDK 检测流量。[阿里云联合部署说明](https://help.aliyun.com/zh/anti-ddos/anti-ddos-pro-and-premium/protect-a-website-by-using-both-anti-ddos-pro-or-anti-ddos-premium-and-waf)
+本路径适用于业务 DNS 已指向高防入口，且高防把 WAF CNAME 作为源站的情况。对照 DNS 记录和高防当前的 `real_servers` 确认链路为 `客户端 → 高防 → WAF CNAME → 源站`。如果业务 DNS 直接指向旧 WAF CNAME，请先按阿里云接入指南制定 DNS 切换方案，再删除旧接入。[阿里云 WAF 接入概述](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/access-management)
 
-```bash
-terraform plan -out="$migration_workdir/01-create-attachment.tfplan"
-terraform show -no-color "$migration_workdir/01-create-attachment.tfplan"
-```
+阿里云要求同一域名先退出 CNAME 接入，再启用云产品接入。对于上述串联链路，本文采用的顺序是先让高防直接回源，再删除旧 WAF CNAME 接入，最后创建新接入。**从高防切到真实源站到新接入和策略生效之间，存在 WAF 防护空窗。** 安排维护窗口。若业务要求 WAF 防护连续，先向阿里云确认该域名可用的迁移方案。[阿里云接入常见问题](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/faq-about-the-cloud-native-mode)
 
-**预期只有一个操作**：新增 `alicloud-ddos-waf_waf_ddos_attachment.migration`。确认计划后应用。
-
-```bash
-terraform apply "$migration_workdir/01-create-attachment.tfplan"
-terraform state show "$attachment_resource"
-```
-
-在 WAF 控制台检查接入状态、引流范围和新防护对象的策略绑定。如果阿里云因旧 CNAME 接入拒绝创建，保留原链路，确认这个域名可用的迁移方式后再继续。
+保存旧 WAF 域名资源配置和策略绑定。保留 WAF 实例、共享规则及模板，并记录哪些绑定需要在新防护对象上重新配置。[阿里云防护对象说明](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/protected-objects-and-protected-object-groups)
 
 ### 4. 接入回源模板，验证旧链路配置
 
@@ -198,20 +190,18 @@ ddos_waf_use_direct_origin = true
 ```
 
 ```bash
-terraform plan -out="$migration_workdir/02-switch-origin.tfplan"
-terraform show -no-color "$migration_workdir/02-switch-origin.tfplan"
+terraform plan -out="$migration_workdir/01-switch-origin.tfplan"
+terraform show -no-color "$migration_workdir/01-switch-origin.tfplan"
 ```
 
-**预期已有高防域名原地更新**，`real_servers` 指向真实源站，`rs_type` 随地址类型设置。此阶段保留业务 DNS、旧 WAF CNAME 和新接入资源。核对后应用。
+**预期只有现有高防域名原地更新**，`real_servers` 指向真实源站，`rs_type` 随地址类型设置。此阶段保留业务 DNS 和旧 WAF CNAME 接入，便于在回源异常时立即恢复旧链路。核对后应用。
 
 ```bash
-terraform apply "$migration_workdir/02-switch-origin.tfplan"
+terraform apply "$migration_workdir/01-switch-origin.tfplan"
 terraform state show "$ddos_resource"
 ```
 
-### 6. 验证流量后处理旧 WAF CNAME
-
-用域名和实际业务路径替换下面的示例值。核对解析仍到高防入口，验证正常业务请求，并在 WAF 控制台确认新防护对象收到流量及应用了所需策略。
+用域名和实际业务路径替换下面的示例值。核对 DNS 仍到高防入口，并验证正常业务请求。若回源异常，按第 8 步回滚。
 
 ```bash
 site_domain=www.example.com
@@ -221,29 +211,64 @@ curl --fail --silent --show-error --max-time 15 \
   --output /dev/null --write-out 'HTTP %{http_code}\n' "https://$site_domain$health_path"
 ```
 
-稳定后，确认旧 WAF CNAME 没有其他域名或策略依赖。在**单独一轮**配置变更中移除旧 WAF CNAME 接入，核对计划只涉及预期资源再应用。若仍需保留旧链路作为回滚路径，可以暂缓清理。
+### 6. 删除该域名的旧 WAF CNAME 接入
 
-### 7. 必要时回滚回源
+确认业务 DNS、高防回源和其他入口均已停止使用这个 WAF CNAME。在 Terraform 中移除该域名的旧接入声明（例如 `alicloud_wafv3_domain.legacy`），并处理仍引用这个地址的配置。单独生成计划，确认删除范围限于旧接入及明确要清理的旧绑定。
 
-旧 CNAME 接入仍可用时，在 `ddos-waf-origin.auto.tfvars` 将开关改回 `false`。若切换时另外调整了 HTTPS 或其他回源配置，也恢复当时记录的值。
+```bash
+terraform plan -out="$migration_workdir/02-remove-cname.tfplan"
+terraform show -no-color "$migration_workdir/02-remove-cname.tfplan"
+```
+
+核对后应用。
+
+```bash
+terraform apply "$migration_workdir/02-remove-cname.tfplan"
+```
+
+如果旧接入由控制台管理，在 WAF 控制台删除该域名的 CNAME 接入。确认旧记录已消失后继续。[阿里云 DeleteDomain 文档](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/developer-reference/api-waf-openapi-2021-10-01-deletedomain)
+
+### 7. 创建云产品接入并验证防护
+
+将第 2 步准备的配置复制进根模块，生成计划。
+
+```bash
+cp "$migration_workdir/ddos-waf-attachment.tf" .
+cp "$migration_workdir/ddos-waf-attachment.auto.tfvars" .
+terraform plan -out="$migration_workdir/03-create-attachment.tfplan"
+terraform show -no-color "$migration_workdir/03-create-attachment.tfplan"
+```
+
+确认 plan 中只有新增的接入资源，再应用。
+
+```bash
+terraform apply "$migration_workdir/03-create-attachment.tfplan"
+terraform state show "$attachment_resource"
+```
+
+重复第 5 步的业务请求检查。在 WAF 控制台确认新防护对象收到流量、引流范围符合预期，并关联所需的防护规则或模板。[阿里云 DDoS 高防接入指南](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/add-a-ddos-domain-to-waf)
+
+### 8. 必要时恢复旧链路
+
+如果第 6 步尚未执行，旧 CNAME 仍可用，可以直接恢复旧回源。如果已执行第 7 步的复制命令，先从根模块移除 `ddos-waf-attachment.tf` 和对应的 `ddos-waf-attachment.auto.tfvars`，核对并应用解除接入计划。若 API 拒绝解除接入，或新接入已创建但未写入 state，在 WAF 控制台取消接入，再运行 Terraform 核对状态。确认云产品接入已解除后，恢复旧域名的 CNAME 接入配置和策略绑定。
+
+确认旧接入恢复后，使用 WAF 当前分配的 CNAME 更新 `ddos_waf_legacy_cname`，再把 `ddos_waf_use_direct_origin` 改回 `false`。如果切换时另外调整了 HTTPS 或其他回源配置，也恢复当时记录的值。
 
 ```hcl
 ddos_waf_use_direct_origin = false
 ```
 
 ```bash
-terraform plan -out="$migration_workdir/03-rollback-origin.tfplan"
-terraform show -no-color "$migration_workdir/03-rollback-origin.tfplan"
+terraform plan -out="$migration_workdir/04-rollback-origin.tfplan"
+terraform show -no-color "$migration_workdir/04-rollback-origin.tfplan"
 ```
 
-确认高防将原地恢复到旧 WAF CNAME，再应用并重复第 6 步的业务检查。
+确认高防将原地恢复到可用的 WAF CNAME，再应用并重复第 5 步的业务检查。
 
 ```bash
-terraform apply "$migration_workdir/03-rollback-origin.tfplan"
+terraform apply "$migration_workdir/04-rollback-origin.tfplan"
 terraform state show "$ddos_resource"
 ```
-
-如果还要解除新的云产品接入，在旧链路恢复后单独移除 `ddos-waf-attachment.tf`，同时移除对应的 `ddos-waf-attachment.auto.tfvars`，再核对并应用计划。若解除请求被拒，可在 WAF 控制台取消对应接入，再运行 plan 和 apply 让 Terraform 同步 state。
 
 ## 构建和发布
 

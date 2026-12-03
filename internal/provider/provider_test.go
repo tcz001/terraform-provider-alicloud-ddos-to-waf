@@ -59,6 +59,29 @@ func TestDDoSForwardingPayloadAndState(t *testing.T) {
 	}
 }
 
+func TestDDoSDomainReadWithSingleOriginServer(t *testing.T) {
+	r := ddosDomain()
+	d := schema.TestResourceDataRaw(t, r.Schema, nil)
+	d.SetId("www.example.com")
+	client := &cloud{ddos: func(_ context.Context, action string, _ map[string]interface{}, result interface{}) error {
+		if action != "DescribeDomainResource" {
+			t.Fatalf("unexpected DDoS action: %s", action)
+		}
+		return json.Unmarshal([]byte(`{"WebRules":[{
+			"Domain":"www.example.com","RsType":1,"RealServers":"origin.example.com",
+			"InstanceIds":["ddoscoo-cn-example"],
+			"ProxyTypes":[{"ProxyType":"https","ProxyPorts":[443]}]
+		}]}`), result)
+	}}
+	if got := r.ReadContext(context.Background(), d, client); got.HasError() {
+		t.Fatal(got)
+	}
+	servers := d.Get("origin_servers").(*schema.Set)
+	if servers.Len() != 1 || !servers.Contains("origin.example.com") {
+		t.Fatalf("unexpected origin servers in state: %v", servers.List())
+	}
+}
+
 func TestWAFAttachmentLifecycle(t *testing.T) {
 	for _, rejectDelete := range []bool{false, true} {
 		name := "detached"

@@ -22,8 +22,26 @@ type domainDetails struct {
 	Cname       string
 	RsType      int
 	InstanceIds []string
-	RealServers []string
+	RealServers originServers
 	ProxyTypes  []forwardingProtocol
+}
+
+type originServers []string
+
+func (servers *originServers) UnmarshalJSON(data []byte) error {
+	// DescribeDomainResource can return a single origin as a JSON string.
+	if len(data) > 0 && data[0] == '"' {
+		var address string
+		if err := json.Unmarshal(data, &address); err != nil {
+			return err
+		}
+		*servers = nil
+		if address != "" {
+			*servers = originServers{address}
+		}
+		return nil
+	}
+	return json.Unmarshal(data, (*[]string)(servers))
 }
 
 func ddosDomain() *schema.Resource {

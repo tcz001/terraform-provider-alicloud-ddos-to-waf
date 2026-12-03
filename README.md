@@ -65,6 +65,62 @@ terraform import alicloud-ddos-waf_ddos_domain.site www.example.com
 terraform import alicloud-ddos-waf_waf_ddos_attachment.site waf_v3prepaid_public_cn-EXAMPLE/www.example.com
 ```
 
+## 迁移现有 DDoS 高防和 WAF 配置
+
+本说明适用于中国内地 DDoS 高防和 WAF 3.0。继续使用原来的 Terraform backend 和 workspace。已有的高防实例、域名转发规则、WAF 实例和规则继续由 `aliyun/alicloud` 管理，使用本 Provider 管理新的云产品接入。两者共用一份 state。每条高防转发规则只对应一个 Terraform 资源地址。
+
+### 准备原有配置
+
+1. 确认当前 workspace，保存现有 state 快照，并记录高防域名当前的源站类型和地址、旧 WAF CNAME、真实源站地址，以及域名绑定的 WAF 防护策略。state 备份可能包含敏感值，请保存在仓库之外。
+
+   ```bash
+   terraform workspace show
+   backup_dir=$(mktemp -d)
+   terraform state pull > "$backup_dir/before-ddos-waf.tfstate" &&
+     printf 'State backup saved to %s\n' "$backup_dir/before-ddos-waf.tfstate"
+   ```
+
+2. 确认高防域名已绑定高防实例、WAF 云产品已授权，且 WAF 控制台的 **接入管理 → 云产品接入 → DDoS 高防** 能看到该域名。若列表缺少域名，按阿里云指南同步资产。[阿里云接入指南](https://help.aliyun.com/zh/waf/web-application-firewall-3-0/add-a-ddos-domain-to-waf)
+3. 将以下 Provider 声明和接入资源合并进现有配置。保留项目已有的 `alicloud` 版本约束和 Provider 配置。将示例中的资源地址和 WAF 实例 ID 替换为实际值。按上文把独立 Provider 的 ZIP 放入本地镜像，再运行 `terraform init`。
+
+   ```hcl
+   terraform {
+     required_providers {
+       alicloud = {
+         source = "aliyun/alicloud"
+       }
+       alicloud-ddos-waf = {
+         source  = "github.com/tcz001/alicloud-ddos-waf"
+         version = "0.1.2"
+       }
+     }
+   }
+
+   resource "alicloud-ddos-waf_waf_ddos_attachment" "site" {
+     domain          = alicloud_ddoscoo_domain_resource.site.domain
+     waf_instance_id = "waf_v3prepaid_public_cn-EXAMPLE"
+   }
+   ```
+
+### 域名已经通过云产品接入 WAF
+
+把已有接入导入当前 workspace。导入 ID 的格式为 `WAF实例ID/域名`。如果资源声明在子模块或使用了 `for_each`，命令使用对应的完整资源地址。导入后检查 plan，确认现有高防、WAF 实例和接入记录均没有意外变更。[Terraform 导入文档](https://developer.hashicorp.com/terraform/cli/import/usage)
+
+```bash
+terraform import alicloud-ddos-waf_waf_ddos_attachment.site waf_v3prepaid_public_cn-EXAMPLE/www.example.com
+terraform plan
+```
+
+### 从 WAF CNAME 串联切换到云产品接入
+
+旧链路由高防转发到 WAF CNAME，再由 WAF 转发到源站。切换后由高防直接回源，WAF 在高防侧检测流量。以下步骤适用于业务 DNS 已指向高防入口的域名。[阿里云联合部署说明](https://help.aliyun.com/zh/anti-ddos/anti-ddos-pro-and-premium/protect-a-website-by-using-both-anti-ddos-pro-or-anti-ddos-premium-and-waf)
+
+1. **先创建 WAF 云产品接入。** 保留高防的当前回源配置及旧的 WAF CNAME 资源。检查 `terraform plan`，确认本次仅创建接入，再应用。如果阿里云拒绝为已有 CNAME 接入的域名创建云产品接入，保留旧链路，确认该域名可用的切换方式后再继续。
+2. **核对新接入再更改高防回源。** 在 WAF 控制台确认域名的接入状态和引流范围，并确认所需策略已关联到云产品接入对应的防护对象。确认源站允许高防回源，且协议、端口、Host 和 HTTPS 设置匹配。随后在原有 `alicloud_ddoscoo_domain_resource` 中更新 `real_servers` 为真实源站，并按地址类型设置 `rs_type`（IP 为 `0`，域名为 `1`）。业务 DNS 继续指向高防入口。检查 plan 确认高防域名为原地更新，再应用。
+3. **验证后清理旧接入。** 使用业务域名验证访问、HTTPS 和关键请求，在 WAF 控制台确认新防护对象有流量及相应的防护记录。观察稳定后，确认旧 WAF CNAME 及关联策略已无业务依赖，再单独处理旧接入。清理前核对 plan 中涉及的资源和策略。
+
+**回滚。** 在旧 WAF CNAME 接入仍可用时，先把原有高防域名的 `rs_type`、`real_servers` 和本次一并调整的回源设置恢复为迁移前的值。应用后验证旧链路恢复。如果也要解除新接入，此时再从配置中移除接入资源，检查 plan 并应用。若解除请求被拒，可在 WAF 控制台取消对应的云产品接入，再运行 plan 和 apply 同步 state。
+
 ## 构建和发布
 
 需要 Go 1.26 或更新版本，以及 `zip` 和 `shasum`。
